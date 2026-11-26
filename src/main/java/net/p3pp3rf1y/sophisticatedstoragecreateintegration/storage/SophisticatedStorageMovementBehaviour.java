@@ -16,6 +16,10 @@ public class SophisticatedStorageMovementBehaviour implements MovementBehaviour 
 
 	@Override
 	public void tick(MovementContext context) {
+		if (ContraptionHelper.getMountedStorage(context.contraption.entity, context.localPos) instanceof MountedTankStorage tank) {
+			tank.tick(context);
+			return;
+		}
 		@Nullable
 		MountedSophisticatedStorage storage = getMountedSophisticatedStorage(context);
 		if (storage != null) {

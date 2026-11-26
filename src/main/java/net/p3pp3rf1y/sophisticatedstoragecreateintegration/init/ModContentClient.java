@@ -7,6 +7,7 @@ import net.p3pp3rf1y.sophisticatedstoragecreateintegration.client.MountedLimited
 import net.p3pp3rf1y.sophisticatedstoragecreateintegration.client.MountedLimitedBarrelSettingsScreen;
 import net.p3pp3rf1y.sophisticatedstoragecreateintegration.client.MountedStorageScreen;
 import net.p3pp3rf1y.sophisticatedstoragecreateintegration.client.MountedStorageSettingsScreen;
+import net.p3pp3rf1y.sophisticatedstoragecreateintegration.client.MountedTankScreen;
 
 public class ModContentClient {
 	public static void registerHandlers(IEventBus modBus) {
@@ -14,6 +15,7 @@ public class ModContentClient {
 	}
 
 	private static void onMenuScreenRegister(RegisterMenuScreensEvent event) {
+		event.register(ModContent.MOUNTED_TANK_CONTAINER_TYPE.get(), MountedTankScreen::new);
 		event.register(ModContent.MOUNTED_STORAGE_CONTAINER_TYPE.get(), MountedStorageScreen::constructScreen);
 		event.register(ModContent.MOUNTED_STORAGE_SETTINGS_CONTAINER_TYPE.get(), MountedStorageSettingsScreen::constructScreen);
 		event.register(ModContent.MOUNTED_LIMITED_BARREL_CONTAINER_TYPE.get(), MountedLimitedBarrelScreen::new);
