@@ -192,6 +192,8 @@ sourceSets.main.resources {
 dependencies {
     minecraft "net.neoforged:forge:${minecraft_version}-${neo_version}"
 
+    compileOnly "io.github.llamalad7:mixinextras-common:0.4.1"
+
     compileOnly fg.deobf("mezz.jei:jei-${jei_mc_version}:${jei_version}")
     if ((findProperty("recipe_viewer") ?: "jei").toString() == "jei") {
         runtimeOnly fg.deobf("mezz.jei:jei-${jei_mc_version}:${jei_version}")
