@@ -31,7 +31,7 @@ public class MixinContraption {
 	@Unique
 	private Map<BlockPos, ItemStack> sophisticatedStorage$capturedTanks = Map.of();
 
-	@WrapOperation(method = "addBlocksToWorld", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/Block;dropResources(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/entity/BlockEntity;)V"))
+	@WrapOperation(method = "addBlocksToWorld", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/Block;dropResources(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/entity/BlockEntity;)V", remap = true))
 	private void preserveDroppedTank(BlockState state, LevelAccessor level, BlockPos pos, BlockEntity blockEntity, Operation<Void> original, Level world,
 			StructureTransform transform) {
 		if (state.getBlock() instanceof TankBlock) {

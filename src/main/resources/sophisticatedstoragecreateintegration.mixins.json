@@ -3,6 +3,7 @@
   "minVersion": "0.8",
   "package": "net.p3pp3rf1y.sophisticatedstoragecreateintegration.mixin",
   "compatibilityLevel": "JAVA_17",
+  "refmap": "sophisticatedstoragecreateintegration.refmap.json",
   "mixins": [
     "MixinContraption"
   ],

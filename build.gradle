@@ -6,6 +6,7 @@ plugins {
     id 'org.parchmentmc.librarian.forgegradle' version '1.+'
     id "net.darkhax.curseforgegradle" version "1.1.15"
     id "com.modrinth.minotaur" version "2.+"
+    id 'org.spongepowered.mixin' version '0.7.+'
     id "com.diffplug.spotless" version "7.0.4"
 }
 
@@ -192,6 +193,8 @@ sourceSets.main.resources {
 dependencies {
     minecraft "net.neoforged:forge:${minecraft_version}-${neo_version}"
 
+    annotationProcessor 'org.spongepowered:mixin:0.8.4:processor'
+    annotationProcessor "io.github.llamalad7:mixinextras-common:0.4.1"
     compileOnly "io.github.llamalad7:mixinextras-common:0.4.1"
 
     compileOnly fg.deobf("mezz.jei:jei-${jei_mc_version}:${jei_version}")
@@ -241,6 +244,11 @@ dependencies {
             transitive = false
         }
     }
+}
+
+mixin {
+    add sourceSets.main, "${mod_id}.refmap.json"
+    config "${mod_id}.mixins.json"
 }
 
 tasks.named('jar', Jar).configure {
