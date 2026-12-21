@@ -2,26 +2,22 @@ package net.p3pp3rf1y.sophisticatedstoragecreateintegration.storage;
 
 import com.google.common.collect.LinkedListMultimap;
 import com.google.common.collect.Multimap;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonParser;
-import com.mojang.datafixers.util.Pair;
-import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.MapCodec;
 import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
 import com.simibubi.create.content.contraptions.Contraption;
 import com.simibubi.create.content.contraptions.behaviour.MovementContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.network.protocol.game.ClientboundContainerClosePacket;
 import net.minecraft.resources.Identifier;
-import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -37,7 +33,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
-import net.minecraft.world.level.block.state.properties.WoodType;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.transfer.ResourceHandler;
@@ -89,13 +84,11 @@ public class MountedSophisticatedStorage extends MountedStorageBase {
 	}
 
 	static {
-		RegistryOps<JsonElement> jsonOps = RegistryAccess.EMPTY.createSerializationContext(JsonOps.INSTANCE);
-
 		registerNbtToComponentMapper(StorageBlockItem.class,
 				new NbtToComponentMapper<>("displayName", () -> DataComponents.CUSTOM_NAME,
-						(tag, key, level) -> ComponentSerialization.CODEC.decode(jsonOps, JsonParser.parseString(tag.getStringOr(key, ""))).result()
-								.map(Pair::getFirst),
-						(tag, key, value, level) -> tag.putString(key, ComponentSerialization.CODEC.encodeStart(jsonOps, value).getOrThrow().toString())));
+						(tag, key, level) -> tag.read(key, ComponentSerialization.CODEC, level.registryAccess().createSerializationContext(NbtOps.INSTANCE)),
+						(tag, key, value, level) -> tag.store(key, ComponentSerialization.CODEC,
+								level.registryAccess().createSerializationContext(NbtOps.INSTANCE), value)));
 		registerNbtToComponentMapper(StorageBlockItem.class,
 				new NbtToComponentMapper<>("locked", ModDataComponents.LOCKED, CompoundTag::getBoolean, CompoundTag::putBoolean));
 		registerNbtToComponentMapper(StorageBlockItem.class,
@@ -113,9 +106,7 @@ public class MountedSophisticatedStorage extends MountedStorageBase {
 						(tag, key) -> NBTHelper.getMap(tag, "slotColors", Integer::valueOf, (tagName, t) -> t.asInt().map(DyeColor::byId)),
 						(tag, key, value) -> NBTHelper.putMap(tag, key, value, String::valueOf, color -> IntTag.valueOf(color.getId()))));
 		registerNbtToComponentMapper(WoodStorageBlockItem.class,
-				new NbtToComponentMapper<>("woodType", ModDataComponents.WOOD_TYPE,
-						(tag, key) -> WoodType.values().filter(wt -> wt.name().equals(tag.getStringOr(key, ""))).findFirst(),
-						(tag, key, value) -> tag.putString(key, value.name())));
+				new NbtToComponentMapper<>("woodType", ModDataComponents.WOOD_TYPE, CompoundTag::getString, CompoundTag::putString));
 		registerNbtToComponentMapper(WoodStorageBlockItem.class,
 				new NbtToComponentMapper<>(WoodStorageBlockEntity.PACKED, ModDataComponents.PACKED, CompoundTag::getBoolean, CompoundTag::putBoolean));
 		registerNbtToComponentMapper(BarrelBlockItem.class,
@@ -329,11 +320,11 @@ public class MountedSophisticatedStorage extends MountedStorageBase {
 		}
 	}
 
-	public MountedStorageContainerMenuBase createMenu(int id, Player pl, int contraptionEntityId, BlockPos localPos) {
+	private MountedStorageContainerMenuBase createMenu(int id, Player pl, MountedLinkedStorageMenuData.Target target) {
 		if (MovingStorageWrapper.isLimitedBarrel(getStorageStack())) {
-			return new MountedLimitedBarrelContainerMenu(id, pl, contraptionEntityId, localPos);
+			return new MountedLimitedBarrelContainerMenu(id, pl, target);
 		} else {
-			return new MountedStorageContainerMenu(id, pl, contraptionEntityId, localPos);
+			return new MountedStorageContainerMenu(id, pl, target);
 		}
 	}
 
@@ -490,7 +481,7 @@ public class MountedSophisticatedStorage extends MountedStorageBase {
 	}
 
 	public OptionalInt openMenu(ServerPlayer player, int contraptionEntityId, BlockPos localPos) {
-		if (!(player.level().getEntity(contraptionEntityId) instanceof AbstractContraptionEntity entity)) {
+		if (!(player.level().getEntity(contraptionEntityId) instanceof AbstractContraptionEntity entity) || entity.getContraption() == null) {
 			return OptionalInt.empty();
 		}
 		StructureTemplate.StructureBlockInfo blockInfo = entity.getContraption().getBlocks().get(localPos);
@@ -500,13 +491,32 @@ public class MountedSophisticatedStorage extends MountedStorageBase {
 		if (!(ContraptionHelper.getMountedStorage(entity, localPos) instanceof MountedSophisticatedStorage mainStorage)) {
 			return OptionalInt.empty();
 		}
-		BlockPos menuPos = localPos;
-		return player.openMenu(new SophisticatedMenuProvider((w, p, pl) -> mainStorage.createMenu(w, pl, contraptionEntityId, menuPos),
-				mainStorage.getStorageHolder().getMenuDisplayName(mainStorage.getStorageStack().getHoverName()), false), buffer -> {
-					buffer.writeInt(contraptionEntityId);
-					buffer.writeBlockPos(menuPos);
-					MountedLinkedStorageMenuData.write(buffer, player, mainStorage);
-				});
+		return mainStorage.openMenuAt(player, new MountedLinkedStorageMenuData.Target(entity, localPos, mainStorage, mainStorage.getStorageWrapper()));
+	}
+
+	public OptionalInt openMenuAt(ServerPlayer player, MountedLinkedStorageMenuData.Target target) {
+		if (target.storage() != this || !target.stillValid(player)) {
+			return OptionalInt.empty();
+		}
+		boolean replacingMenu = player.containerMenu != player.inventoryMenu;
+		int previousContainerId = player.containerMenu.containerId;
+		OptionalInt opened = player.openMenu(new SophisticatedMenuProvider((w, p, pl) -> {
+			// ServerPlayer closes the previous menu before invoking this factory.
+			if (!target.stillValid(player)) {
+				return null;
+			}
+			MountedStorageContainerMenuBase menu = createMenu(w, pl, target);
+			if (!menu.stillValid(player)) {
+				target.storage().getStorageHolder().stopOpen(player, target.entity());
+				return null;
+			}
+			return menu;
+		}, getStorageHolder().getMenuDisplayName(getStorageStack().getHoverName()), false, buffer -> target.write(buffer, player)));
+		if (opened.isEmpty() && replacingMenu && player.containerMenu == player.inventoryMenu) {
+			// The old menu was closed silently, but there is no replacement screen.
+			player.connection.send(new ClientboundContainerClosePacket(previousContainerId));
+		}
+		return opened;
 	}
 
 	public void setShouldBeOpen(boolean b) {

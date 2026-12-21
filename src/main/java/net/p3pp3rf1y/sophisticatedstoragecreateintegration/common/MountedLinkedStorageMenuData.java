@@ -9,6 +9,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.SortBy;
 import net.p3pp3rf1y.sophisticatedcore.compat.create.ContraptionHelper;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
@@ -16,7 +18,9 @@ import net.p3pp3rf1y.sophisticatedcore.inventory.ContainerContents;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.*;
 import net.p3pp3rf1y.sophisticatedstorage.block.StorageLinkedStorageHostWrapper;
 import net.p3pp3rf1y.sophisticatedstoragecreateintegration.storage.MountedSophisticatedStorage;
+import org.jspecify.annotations.Nullable;
 
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -24,12 +28,11 @@ public final class MountedLinkedStorageMenuData {
 	private MountedLinkedStorageMenuData() {
 	}
 
-	public static void write(FriendlyByteBuf buffer, Player player, MountedSophisticatedStorage storage) {
+	private static void writeSnapshot(FriendlyByteBuf buffer, Player player, @Nullable LinkedStorageEndpointData endpoint) {
 		if (!(player.level() instanceof ServerLevel level)) {
 			buffer.writeBoolean(false);
 			return;
 		}
-		LinkedStorageEndpointData endpoint = storage.getStorageStack().get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT);
 		if (endpoint == null) {
 			buffer.writeBoolean(false);
 			return;
@@ -91,5 +94,37 @@ public final class MountedLinkedStorageMenuData {
 	}
 
 	public record Position(int entityId, BlockPos localPos) {
+	}
+
+	public record Target(AbstractContraptionEntity entity, BlockPos localPos, MountedSophisticatedStorage storage, IStorageWrapper wrapper, Item item,
+			@Nullable LinkedStorageEndpointData endpoint) {
+		public Target(AbstractContraptionEntity entity, BlockPos localPos, MountedSophisticatedStorage storage, IStorageWrapper wrapper) {
+			this(entity, localPos, storage, wrapper, storage.getStorageStack().getItem(),
+					storage.getStorageStack().get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT));
+		}
+
+		@Nullable
+		public static Target find(Player player, int entityId, BlockPos localPos) {
+			if (player.level().getEntity(entityId) instanceof AbstractContraptionEntity entity
+					&& ContraptionHelper.getMountedStorage(entity, localPos) instanceof MountedSophisticatedStorage storage) {
+				return new Target(entity, localPos, storage, storage.getStorageWrapper());
+			}
+			return null;
+		}
+
+		public boolean stillValid(Player player) {
+			return player.level().getEntity(entity.getId()) == entity && entity.isAlive() && player.isWithinEntityInteractionRange(entity, 4.0F)
+					&& ContraptionHelper.getMountedStorage(entity, localPos) == storage && storage.getStorageStack().getItem() == item
+					&& Objects.equals(endpoint, storage.getStorageStack().get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT))
+					&& storage.getStorageWrapper() == wrapper
+					&& (endpoint == null || player.level().isClientSide() || player.level() instanceof ServerLevel level
+							&& LinkedStorageGroupsSavedData.get(level).manager().isEndpointMember(endpoint.groupId(), endpoint.endpointId()));
+		}
+
+		public void write(FriendlyByteBuf buffer, Player player) {
+			buffer.writeInt(entity.getId());
+			buffer.writeBlockPos(localPos);
+			writeSnapshot(buffer, player, endpoint);
+		}
 	}
 }

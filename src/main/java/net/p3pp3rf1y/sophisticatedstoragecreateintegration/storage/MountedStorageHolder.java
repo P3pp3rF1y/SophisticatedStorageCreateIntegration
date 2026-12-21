@@ -137,7 +137,7 @@ public class MountedStorageHolder extends StorageHolderBase implements ILinkedSt
 	public void setLevel(Level level) {
 		this.level = new WeakReference<>(level);
 		if (!level.isClientSide()) {
-			getStorageWrapper().getRenderDataHandler().setDisplayItemsChangeListener(ri -> updateClientBlockRenderAfterNextSync());
+			getStorageWrapper().getRenderDataHandler().setRenderUpdateChangeListener(ri -> updateClientBlockRenderAfterNextSync());
 		}
 	}
 

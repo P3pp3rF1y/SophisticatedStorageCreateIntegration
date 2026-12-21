@@ -18,6 +18,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import net.p3pp3rf1y.sophisticatedcore.common.gui.SettingsContainerMenu;
 import net.p3pp3rf1y.sophisticatedstorage.SophisticatedStorage;
 import net.p3pp3rf1y.sophisticatedstorage.block.StorageBlockBase;
 import net.p3pp3rf1y.sophisticatedstorage.init.ModBlocks;
@@ -32,8 +33,6 @@ import net.p3pp3rf1y.sophisticatedstoragecreateintegration.storage.OpenMountedSt
 import net.p3pp3rf1y.sophisticatedstoragecreateintegration.storage.SophisticatedChestBlockTransformer;
 import net.p3pp3rf1y.sophisticatedstoragecreateintegration.storage.SophisticatedStorageMovementBehaviour;
 
-import java.util.function.Supplier;
-
 public class ModContent {
 	private static final DeferredRegister<MenuType<?>> MENU_TYPES = DeferredRegister.create(BuiltInRegistries.MENU,
 			SophisticatedStorageCreateIntegration.MOD_ID);
@@ -44,16 +43,16 @@ public class ModContent {
 	public static final DeferredHolder<MountedItemStorageType<?>, MountedSophisticatedStorageType> SOPHISTICATED_MOUNTED_STORAGE_TYPE = ITEM_STORAGE_TYPES
 			.register("sophisticated_storage", MountedSophisticatedStorageType::new);
 
-	public static final Supplier<MenuType<MountedStorageContainerMenu>> MOUNTED_STORAGE_CONTAINER_TYPE = MENU_TYPES.register("mounted_storage",
-			() -> IMenuTypeExtension.create(MountedStorageContainerMenu::fromBuffer));
+	public static final DeferredHolder<MenuType<?>, MenuType<MountedStorageContainerMenu>> MOUNTED_STORAGE_CONTAINER_TYPE = MENU_TYPES
+			.register("mounted_storage", () -> IMenuTypeExtension.create(MountedStorageContainerMenu::fromBuffer));
 
-	public static final Supplier<MenuType<MountedStorageSettingsContainerMenu>> MOUNTED_STORAGE_SETTINGS_CONTAINER_TYPE = MENU_TYPES
+	public static final DeferredHolder<MenuType<?>, MenuType<SettingsContainerMenu<?>>> MOUNTED_STORAGE_SETTINGS_CONTAINER_TYPE = MENU_TYPES
 			.register("mounted_storage_settings", () -> IMenuTypeExtension.create(MountedStorageSettingsContainerMenu::fromBuffer));
 
-	public static final Supplier<MenuType<MountedLimitedBarrelContainerMenu>> MOUNTED_LIMITED_BARREL_CONTAINER_TYPE = MENU_TYPES
+	public static final DeferredHolder<MenuType<?>, MenuType<MountedStorageContainerMenu>> MOUNTED_LIMITED_BARREL_CONTAINER_TYPE = MENU_TYPES
 			.register("mounted_limited_barrel", () -> IMenuTypeExtension.create(MountedLimitedBarrelContainerMenu::fromBuffer));
 
-	public static final Supplier<MenuType<MountedLimitedBarrelSettingsContainerMenu>> MOUNTED_LIMITED_BARREL_SETTINGS_CONTAINER_TYPE = MENU_TYPES
+	public static final DeferredHolder<MenuType<?>, MenuType<SettingsContainerMenu<?>>> MOUNTED_LIMITED_BARREL_SETTINGS_CONTAINER_TYPE = MENU_TYPES
 			.register("mounted_limited_barrel_settings", () -> IMenuTypeExtension.create(MountedLimitedBarrelSettingsContainerMenu::fromBuffer));
 
 	public static void registerHandler(IEventBus modBus) {

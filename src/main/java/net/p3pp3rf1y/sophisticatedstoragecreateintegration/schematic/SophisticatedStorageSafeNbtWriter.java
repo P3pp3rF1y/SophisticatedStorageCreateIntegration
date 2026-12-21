@@ -26,9 +26,7 @@ public class SophisticatedStorageSafeNbtWriter implements SafeNbtWriterRegistry.
 		public void writeSafe(BlockEntity be, CompoundTag tag, HolderLookup.Provider registries) {
 			super.writeSafe(be, tag, registries);
 			if (be instanceof WoodStorageBlockEntity woodStorageBlockEntity) {
-				woodStorageBlockEntity.getWoodType().ifPresent(woodType -> {
-					tag.putString("woodType", woodType.name());
-				});
+				woodStorageBlockEntity.getWoodTypeName().ifPresent(woodTypeName -> tag.putString("woodType", woodTypeName));
 			}
 		}
 	}

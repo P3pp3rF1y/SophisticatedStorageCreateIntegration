@@ -4,19 +4,16 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.server.level.ServerLevel;
+import net.minecraft.network.protocol.game.ClientboundContainerClosePacket;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
 import net.neoforged.neoforge.network.PacketDistributor;
-import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.ISyncedContainer;
 import net.p3pp3rf1y.sophisticatedcore.compat.create.MountedStorageContainerMenuBase;
 import net.p3pp3rf1y.sophisticatedcore.compat.create.MountedStorageSettingsContainerMenuBase;
 import net.p3pp3rf1y.sophisticatedcore.compat.create.MountedStorageSettingsPayload;
-import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ContainerContents;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.*;
 import net.p3pp3rf1y.sophisticatedcore.settings.itemdisplay.ItemDisplaySettingsCategory;
@@ -26,10 +23,10 @@ import net.p3pp3rf1y.sophisticatedstorage.client.gui.StorageTranslationHelper;
 import net.p3pp3rf1y.sophisticatedstorage.entity.MovingStorageWrapper;
 import net.p3pp3rf1y.sophisticatedstoragecreateintegration.init.ModContent;
 import net.p3pp3rf1y.sophisticatedstoragecreateintegration.storage.MountedSophisticatedStorage;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -39,9 +36,10 @@ public class MountedStorageContainerMenu extends MountedStorageContainerMenuBase
 		return Optional.ofNullable(openedEndpoint).map(LinkedStorageEndpointData::groupId);
 	}
 
+	@Nullable
+	private final MountedLinkedStorageMenuData.Target openedTarget;
+	@Nullable
 	private final LinkedStorageEndpointData openedEndpoint;
-	private final Object openedItem;
-	private final IStorageWrapper openedWrapper;
 	private ContainerContents.SettingsData lastLinkedSettingsData;
 
 	public Optional<LinkedStorageEndpointRole> getInstalledLinkedStorageEndpointRole() {
@@ -53,15 +51,26 @@ public class MountedStorageContainerMenu extends MountedStorageContainerMenuBase
 	}
 
 	public MountedStorageContainerMenu(MenuType<?> menuType, int containerId, Player player, int contraptionEntityId, BlockPos localPos) {
-		super(menuType, containerId, player, NoopStorageWrapper.INSTANCE, -1, false, contraptionEntityId, localPos);
-		getContraptionEntity().ifPresent(contraptionEntity -> {
-			if (mountedStorage instanceof MountedSophisticatedStorage mountedSophisticatedStorage) {
-				mountedSophisticatedStorage.getStorageHolder().startOpen(player, contraptionEntity);
-			}
-		});
-		openedEndpoint = mountedStorage.getStorageStack().get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT);
-		openedItem = mountedStorage.getStorageStack().getItem();
-		openedWrapper = storageWrapper;
+		this(menuType, containerId, player, contraptionEntityId, localPos, MountedLinkedStorageMenuData.Target.find(player, contraptionEntityId, localPos));
+	}
+
+	public MountedStorageContainerMenu(int containerId, Player player, MountedLinkedStorageMenuData.Target target) {
+		this(ModContent.MOUNTED_STORAGE_CONTAINER_TYPE.get(), containerId, player, target);
+	}
+
+	protected MountedStorageContainerMenu(MenuType<?> menuType, int containerId, Player player, MountedLinkedStorageMenuData.Target target) {
+		this(menuType, containerId, player, target.entity().getId(), target.localPos(), target);
+	}
+
+	private MountedStorageContainerMenu(MenuType<?> menuType, int containerId, Player player, int contraptionEntityId, BlockPos localPos,
+			@Nullable MountedLinkedStorageMenuData.Target target) {
+		super(menuType, containerId, player, target == null ? NoopStorageWrapper.INSTANCE : target.wrapper(), NoopStorageWrapper.INSTANCE, -1, false,
+				contraptionEntityId, localPos);
+		openedTarget = target;
+		openedEndpoint = target == null ? null : target.endpoint();
+		if (target != null) {
+			target.storage().getStorageHolder().startOpen(player, target.entity());
+		}
 	}
 
 	public static MountedStorageContainerMenu fromBuffer(int windowId, Inventory playerInventory, FriendlyByteBuf buffer) {
@@ -71,14 +80,7 @@ public class MountedStorageContainerMenu extends MountedStorageContainerMenuBase
 
 	@Override
 	public boolean stillValid(Player player) {
-		if (!super.stillValid(player) || !(getMountedStorage().orElse(null) instanceof MountedSophisticatedStorage storage)) {
-			return false;
-		}
-		return storage.getStorageStack().getItem() == openedItem
-				&& Objects.equals(openedEndpoint, storage.getStorageStack().get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT))
-				&& storageWrapper == storage.getStorageWrapper() && (openedEndpoint == null || openedWrapper == storage.getStorageHolder().getStorageWrapper())
-				&& (openedEndpoint == null || player.level().isClientSide() || player.level() instanceof ServerLevel level
-						&& LinkedStorageGroupsSavedData.get(level).manager().isEndpointMember(openedEndpoint.groupId(), openedEndpoint.endpointId()));
+		return openedTarget != null && openedTarget.stillValid(player);
 	}
 
 	@Override
@@ -134,16 +136,32 @@ public class MountedStorageContainerMenu extends MountedStorageContainerMenuBase
 	}
 
 	@Override
-	protected MountedStorageSettingsContainerMenuBase instantiateSettingsContainerMenu(int windowId, Player player, int contraptionEntityId,
+	@Nullable
+	protected final MountedStorageSettingsContainerMenuBase instantiateSettingsContainerMenu(int windowId, Player player, int contraptionEntityId,
 			BlockPos localPos) {
-		return new MountedStorageSettingsContainerMenu(windowId, player, contraptionEntityId, localPos);
+		// The provider factory runs after ServerPlayer closes the inventory menu.
+		if (openedTarget != null && openedTarget.stillValid(player)) {
+			MountedStorageSettingsContainerMenu menu = createSettingsMenu(windowId, player, openedTarget);
+			if (menu.stillValid(player)) {
+				return menu;
+			}
+		}
+		if (player instanceof ServerPlayer serverPlayer && serverPlayer.containerMenu == serverPlayer.inventoryMenu) {
+			// This menu's ID survives the silent server-side close.
+			serverPlayer.connection.send(new ClientboundContainerClosePacket(containerId));
+		}
+		return null;
+	}
+
+	protected MountedStorageSettingsContainerMenu createSettingsMenu(int windowId, Player player, MountedLinkedStorageMenuData.Target target) {
+		return new MountedStorageSettingsContainerMenu(windowId, player, target);
 	}
 
 	@Override
 	protected void writeSettingsContainerMenuExtraData(FriendlyByteBuf buffer) {
-		buffer.writeInt(getEntity().map(Entity::getId).orElse(-1));
-		buffer.writeBlockPos(localPos);
-		MountedLinkedStorageMenuData.write(buffer, player, (MountedSophisticatedStorage) mountedStorage);
+		if (openedTarget != null) {
+			openedTarget.write(buffer, player);
+		}
 	}
 
 	@Override
