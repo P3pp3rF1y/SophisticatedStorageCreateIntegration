@@ -32,7 +32,6 @@ import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageService;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageStackData;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.UpgradeItemBase;
 import net.p3pp3rf1y.sophisticatedcore.util.NoopStorageWrapper;
-import net.p3pp3rf1y.sophisticatedstorage.block.ContentsFilteredFluidHandler;
 import net.p3pp3rf1y.sophisticatedstorage.block.MovingTankContents;
 import net.p3pp3rf1y.sophisticatedstorage.block.StorageBlockBase;
 import net.p3pp3rf1y.sophisticatedstorage.block.TankBlock;
@@ -69,8 +68,6 @@ public class MountedTankStorage extends MountedStorageBase {
 	@Nullable
 	private TankBlockEntity renderedTank;
 	private final MountedStorageHolder holder;
-	@Nullable
-	private ContentsFilteredFluidHandler externalFluidHandler;
 
 	public MountedTankStorage(ItemStack stack, BlockPos ownerPos) {
 		super(ModContent.MOUNTED_TANK_STORAGE_TYPE.get(), stack);
@@ -103,14 +100,7 @@ public class MountedTankStorage extends MountedStorageBase {
 
 	@Nullable
 	public IFluidHandler getExternalFluidHandler() {
-		IFluidHandler handler = getStorageWrapper().getFluidHandler().orElse(null);
-		if (handler == null) {
-			return null;
-		}
-		if (externalFluidHandler == null || externalFluidHandler.fluidHandler() != handler) {
-			externalFluidHandler = new ContentsFilteredFluidHandler(handler, holder::isLocked);
-		}
-		return externalFluidHandler;
+		return owner().holder.getTankFluidAccess(false);
 	}
 
 	public void assign(BlockPos owner, ItemStack stack) {
@@ -288,7 +278,7 @@ public class MountedTankStorage extends MountedStorageBase {
 				&& StorageBlockBase.tryAddSingleUpgrade(player, InteractionHand.MAIN_HAND, held, getStorageWrapper())) {
 			return true;
 		}
-		IFluidHandler fluidHandler = getExternalFluidHandler();
+		IFluidHandler fluidHandler = holder.getTankFluidAccess(true);
 		if (fluidHandler != null && FluidUtil.interactWithFluidHandler(player, InteractionHand.MAIN_HAND, fluidHandler)) {
 			return true;
 		}
