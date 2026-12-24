@@ -16,9 +16,13 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.fluids.FluidUtil;
+import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandlerModifiable;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.fluid.FluidUtil;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
+import net.p3pp3rf1y.sophisticatedcore.api.IStorageFluidHandler;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.SophisticatedMenuProvider;
 import net.p3pp3rf1y.sophisticatedcore.compat.create.MountedStorageBase;
@@ -31,7 +35,6 @@ import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageGroupsSavedDat
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageService;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.UpgradeItemBase;
 import net.p3pp3rf1y.sophisticatedcore.util.NoopStorageWrapper;
-import net.p3pp3rf1y.sophisticatedstorage.block.ContentsFilteredFluidHandler;
 import net.p3pp3rf1y.sophisticatedstorage.block.MovingTankContents;
 import net.p3pp3rf1y.sophisticatedstorage.block.StorageBlockBase;
 import net.p3pp3rf1y.sophisticatedstorage.block.TankBlock;
@@ -68,8 +71,6 @@ public class MountedTankStorage extends MountedStorageBase {
 	@Nullable
 	private TankBlockEntity renderedTank;
 	private final MountedStorageHolder holder;
-	@Nullable
-	private ContentsFilteredFluidHandler externalFluidHandler;
 
 	public MountedTankStorage(ItemStack stack, BlockPos ownerPos) {
 		super(ModContent.MOUNTED_TANK_STORAGE_TYPE.get(), stack);
@@ -101,14 +102,61 @@ public class MountedTankStorage extends MountedStorageBase {
 
 	@Nullable
 	public IFluidHandler getExternalFluidHandler() {
-		IFluidHandler handler = getStorageWrapper().getFluidHandler().orElse(null);
-		if (handler == null) {
-			return null;
+		IStorageFluidHandler handler = owner().holder.getTankFluidAccess(false);
+		return handler == null ? null : new LegacyMountedFluidAccess(handler);
+	}
+
+	private record LegacyMountedFluidAccess(IStorageFluidHandler handler) implements IFluidHandler {
+		@Override
+		public int getTanks() {
+			return handler.size();
 		}
-		if (externalFluidHandler == null || externalFluidHandler.fluidHandler() != handler) {
-			externalFluidHandler = new ContentsFilteredFluidHandler(handler, holder::isLocked);
+
+		@Override
+		public FluidStack getFluidInTank(int tank) {
+			return handler.getResource(tank).toStack(handler.getAmountAsInt(tank));
 		}
-		return externalFluidHandler;
+
+		@Override
+		public int getTankCapacity(int tank) {
+			return (int) handler.getCapacityAsLong(tank, handler.getResource(tank));
+		}
+
+		@Override
+		public boolean isFluidValid(int tank, FluidStack fluid) {
+			return handler.isValid(tank, FluidResource.of(fluid));
+		}
+
+		@Override
+		public int fill(FluidStack fluid, FluidAction action) {
+			try (Transaction transaction = Transaction.openRoot()) {
+				int inserted = handler.insert(0, FluidResource.of(fluid), fluid.getAmount(), transaction);
+				if (action.execute()) {
+					transaction.commit();
+				}
+				return inserted;
+			}
+		}
+
+		@Override
+		public FluidStack drain(FluidStack fluid, FluidAction action) {
+			return drain(FluidResource.of(fluid), fluid.getAmount(), action);
+		}
+
+		@Override
+		public FluidStack drain(int amount, FluidAction action) {
+			return drain(handler.getResource(0), amount, action);
+		}
+
+		private FluidStack drain(FluidResource resource, int amount, FluidAction action) {
+			try (Transaction transaction = Transaction.openRoot()) {
+				int extracted = handler.extract(0, resource, amount, transaction);
+				if (action.execute()) {
+					transaction.commit();
+				}
+				return resource.toStack(extracted);
+			}
+		}
 	}
 
 	public void assign(BlockPos owner, ItemStack stack) {
@@ -286,8 +334,8 @@ public class MountedTankStorage extends MountedStorageBase {
 				&& StorageBlockBase.tryAddSingleUpgrade(player, InteractionHand.MAIN_HAND, held, getStorageWrapper())) {
 			return true;
 		}
-		IFluidHandler fluidHandler = getExternalFluidHandler();
-		if (fluidHandler != null && FluidUtil.interactWithFluidHandler(player, InteractionHand.MAIN_HAND, fluidHandler)) {
+		IStorageFluidHandler fluidHandler = holder.getTankFluidAccess(true);
+		if (fluidHandler != null && FluidUtil.interactWithFluidHandler(player, InteractionHand.MAIN_HAND, contraption.entity.blockPosition(), fluidHandler)) {
 			return true;
 		}
 		return player.openMenu(new SophisticatedMenuProvider((id, inventory, pl) -> new MountedTankContainerMenu(id, pl, contraption.entity.getId(), localPos),
