@@ -11,6 +11,7 @@ import net.p3pp3rf1y.sophisticatedstorage.block.MovingTankContents;
 import net.p3pp3rf1y.sophisticatedstorage.block.TankBlock;
 import net.p3pp3rf1y.sophisticatedstorage.block.TankBlockEntity;
 import net.p3pp3rf1y.sophisticatedstorage.block.TankForm;
+import net.p3pp3rf1y.sophisticatedstorage.block.TankItemContents;
 import net.p3pp3rf1y.sophisticatedstorage.init.ModDataComponents;
 
 import javax.annotation.Nullable;
@@ -80,7 +81,7 @@ public final class MountedTankLifecycle {
 		}
 		Map<BlockPos, BlockPos> placed = new HashMap<>();
 		Map<BlockPos, BlockPos> dropped = new HashMap<>();
-		collectDisassemblyPositions(contraption, serverLevel, placed, dropped);
+		collectDisassemblyPositions(contraption, placed, dropped);
 		contraption.getStorage().getAllItemStorages().forEach((local, storage) -> {
 			if (storage instanceof MountedTankStorage tank && tank.getOwnerPos().equals(local)) {
 				restoreColumn(serverLevel, local, tank.snapshot(serverLevel), placed, dropped);
@@ -138,8 +139,7 @@ public final class MountedTankLifecycle {
 		}
 	}
 
-	private static void collectDisassemblyPositions(Contraption contraption, ServerLevel level, Map<BlockPos, BlockPos> placed,
-			Map<BlockPos, BlockPos> dropped) {
+	private static void collectDisassemblyPositions(Contraption contraption, Map<BlockPos, BlockPos> placed, Map<BlockPos, BlockPos> dropped) {
 		contraption.getStorage().getAllItemStorages().forEach((local, storage) -> {
 			if (storage instanceof MountedTankStorage tank) {
 				BlockPos dropPos = tank.takeDroppedPos();
@@ -149,7 +149,6 @@ public final class MountedTankLifecycle {
 				BlockPos pos = tank.takePlacedPos();
 				if (pos != null) {
 					placed.put(local, pos);
-					((TankBlockEntity) level.getBlockEntity(pos)).configureGroup(1);
 				}
 			}
 		});
@@ -177,6 +176,7 @@ public final class MountedTankLifecycle {
 		if (pos != null) {
 			ItemStack slice = MovingTankContents.slice(snapshot, index, 1);
 			MovingTankContents.commitLinkedSlice(level, slice);
+			TankItemContents.prepareDrop(slice);
 			Block.popResource(level, pos, slice);
 		}
 	}
