@@ -135,7 +135,11 @@ public class MountedStorageHolder extends StorageHolderBase implements ILinkedSt
 	}
 
 	public void setLevel(Level level) {
+		boolean newAttachment = getLevel() != level;
 		this.level = new WeakReference<>(level);
+		if (newAttachment && level instanceof ServerLevel serverLevel) {
+			attachServerTankStorage(serverLevel);
+		}
 		if (!level.isClientSide()) {
 			getStorageWrapper().getRenderDataHandler().setRenderUpdateChangeListener(ri -> updateClientBlockRenderAfterNextSync());
 		}
