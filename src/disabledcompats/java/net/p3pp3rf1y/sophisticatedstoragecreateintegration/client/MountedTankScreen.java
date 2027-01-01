@@ -15,6 +15,15 @@ public class MountedTankScreen extends TankScreen<MountedTankContainerMenu> {
 	}
 
 	@Override
+	protected void init() {
+		if (getMenu().isMissingTank()) {
+			onClose();
+			return;
+		}
+		super.init();
+	}
+
+	@Override
 	public Optional<LinkedStorageEndpointRole> getLinkedStorageEndpointRole() {
 		if (getMenu().getStorageWrapper() == NoopStorageWrapper.INSTANCE) {
 			return Optional.empty();

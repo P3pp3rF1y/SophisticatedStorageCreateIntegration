@@ -175,10 +175,13 @@ public class MountedTankStorage extends MountedStorageBase {
 	}
 
 	public MountedTankStorage owner() {
-		if (contraption != null && contraption.getStorage().getAllItemStorages().get(ownerPos) instanceof MountedTankStorage owner) {
-			return owner;
-		}
-		return this;
+		MountedTankStorage owner = contraption == null ? null : getAt(contraption, ownerPos);
+		return owner == null ? this : owner;
+	}
+
+	@Nullable
+	public static MountedTankStorage getAt(Contraption contraption, BlockPos pos) {
+		return contraption.getStorage().getAllItemStorages().get(pos) instanceof MountedTankStorage tank ? tank : null;
 	}
 
 	@Override
@@ -327,7 +330,7 @@ public class MountedTankStorage extends MountedStorageBase {
 			}
 			return result != InteractionResult.PASS;
 		}
-		if (!(getStorageWrapper() instanceof TankStorageWrapper)) {
+		if (!(getStorageWrapper() instanceof TankStorageWrapper wrapper)) {
 			return false;
 		}
 		if (held.getItem() instanceof UpgradeItemBase<?>
@@ -338,8 +341,10 @@ public class MountedTankStorage extends MountedStorageBase {
 		if (fluidHandler != null && FluidUtil.interactWithFluidHandler(player, InteractionHand.MAIN_HAND, contraption.entity.blockPosition(), fluidHandler)) {
 			return true;
 		}
-		return player.openMenu(new SophisticatedMenuProvider((id, inventory, pl) -> new MountedTankContainerMenu(id, pl, contraption.entity.getId(), localPos),
-				holder.getMenuDisplayName(getStorageStack().getHoverName())), buffer -> {
+		return player.openMenu(
+				new SophisticatedMenuProvider((id, inventory, pl) -> new MountedTankContainerMenu(id, pl, contraption.entity, localPos, this, wrapper),
+						holder.getMenuDisplayName(getStorageStack().getHoverName())),
+				buffer -> {
 					buffer.writeInt(contraption.entity.getId());
 					buffer.writeBlockPos(localPos);
 					MountedTankContainerMenu.writeLinkedData(buffer, player, this);
