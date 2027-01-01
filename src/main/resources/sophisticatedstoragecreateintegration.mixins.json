@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "sophisticatedstoragecreateintegration.refmap.json",
   "mixins": [
+    "MixinCarriageContraption",
     "MixinContraption"
   ],
   "injectors": {

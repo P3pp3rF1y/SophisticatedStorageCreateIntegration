@@ -119,10 +119,13 @@ public class MountedTankStorage extends MountedStorageBase {
 	}
 
 	public MountedTankStorage owner() {
-		if (contraption != null && contraption.getStorage().getAllItemStorages().get(ownerPos) instanceof MountedTankStorage owner) {
-			return owner;
-		}
-		return this;
+		MountedTankStorage owner = contraption == null ? null : getAt(contraption, ownerPos);
+		return owner == null ? this : owner;
+	}
+
+	@Nullable
+	public static MountedTankStorage getAt(Contraption contraption, BlockPos pos) {
+		return contraption.getStorage().getAllItemStorages().get(pos) instanceof MountedTankStorage tank ? tank : null;
 	}
 
 	@Override
@@ -271,7 +274,7 @@ public class MountedTankStorage extends MountedStorageBase {
 			}
 			return result != InteractionResult.PASS;
 		}
-		if (!(getStorageWrapper() instanceof TankStorageWrapper)) {
+		if (!(getStorageWrapper() instanceof TankStorageWrapper wrapper)) {
 			return false;
 		}
 		if (held.getItem() instanceof UpgradeItemBase<?>
@@ -283,7 +286,7 @@ public class MountedTankStorage extends MountedStorageBase {
 			return true;
 		}
 		NetworkHooks.openScreen(player,
-				new SimpleMenuProvider((id, inventory, menuPlayer) -> new MountedTankContainerMenu(id, menuPlayer, contraption.entity.getId(), localPos),
+				new SimpleMenuProvider((id, inventory, menuPlayer) -> new MountedTankContainerMenu(id, menuPlayer, contraption.entity, localPos, this, wrapper),
 						holder.getMenuDisplayName(getStorageStack().getHoverName())),
 				buffer -> {
 					buffer.writeInt(contraption.entity.getId());
