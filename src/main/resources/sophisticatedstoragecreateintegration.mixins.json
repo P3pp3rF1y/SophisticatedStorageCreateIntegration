@@ -4,6 +4,7 @@
   "package": "net.p3pp3rf1y.sophisticatedstoragecreateintegration.mixin",
   "compatibilityLevel": "JAVA_17",
   "mixins": [
+    "MixinCarriageContraption",
     "MixinContraption"
   ],
   "injectors": {

@@ -5,7 +5,9 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.simibubi.create.api.contraption.storage.item.MountedItemStorage;
 import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
 import com.simibubi.create.content.contraptions.Contraption;
+import com.simibubi.create.content.contraptions.MountedStorageManager;
 import com.simibubi.create.content.contraptions.StructureTransform;
+import com.simibubi.create.content.trains.entity.CarriageContraption;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -16,9 +18,11 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.p3pp3rf1y.sophisticatedstorage.block.TankBlock;
 import net.p3pp3rf1y.sophisticatedstoragecreateintegration.storage.MountedStorageReadContext;
+import net.p3pp3rf1y.sophisticatedstoragecreateintegration.storage.MountedTankContraption;
 import net.p3pp3rf1y.sophisticatedstoragecreateintegration.storage.MountedTankLifecycle;
 import net.p3pp3rf1y.sophisticatedstoragecreateintegration.storage.MountedTankStorage;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -27,7 +31,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.Map;
 
 @Mixin(Contraption.class)
-public class MixinContraption {
+public class MixinContraption implements MountedTankContraption {
+	@Shadow(remap = false)
+	protected MountedStorageManager storage;
+
 	@Unique
 	private Map<BlockPos, ItemStack> sophisticatedStorage$capturedTanks = Map.of();
 
@@ -64,9 +71,22 @@ public class MixinContraption {
 	@Inject(method = "onEntityCreated", at = @At("RETURN"))
 	private void bindTankCapabilities(AbstractContraptionEntity entity, CallbackInfo ci) {
 		Contraption contraption = (Contraption) (Object) this;
+		if (!(contraption instanceof CarriageContraption)) {
+			sophisticatedStorage$initializeMountedTanks();
+		}
+	}
+
+	@Override
+	public void sophisticatedStorage$initializeMountedTanks() {
+		Contraption contraption = (Contraption) (Object) this;
 		MountedTankLifecycle.applyCaptured(contraption, sophisticatedStorage$capturedTanks);
 		sophisticatedStorage$capturedTanks = Map.of();
 		MountedTankLifecycle.bind(contraption);
+	}
+
+	@Override
+	public MountedStorageManager sophisticatedStorage$getBackingStorage() {
+		return storage;
 	}
 
 	@Inject(method = "readNBT", at = @At("RETURN"))
